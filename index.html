@@ -677,7 +677,7 @@
           progressContainer.style.display = 'none';
           return;
         }
-        await generateAndDisplayGif(imageUrls, fps);
+        await generateAndDisplayGif(imageUrls, fps, progressBar, progressContainer, loadingText);
       } catch (error) {
         console.error('GIF creation failed:', error);
         loadingText.textContent = 'GIF creation failed. Please try again.';
@@ -737,11 +737,11 @@
       return null;
     }
 
-    async function generateAndDisplayGif(imageUrls, fps) {
+    async function generateAndDisplayGif(imageUrls, fps, progressBar, progressContainer, loadingTextElement) {
       const gifPreview = document.getElementById('gifPreview'); 
       const downloadBtn = document.getElementById('downloadBtn');
-      const loadingDiv = document.getElementById('loading');
-      const loadingText = loadingDiv.querySelector('.loading-text');
+      // Use the passed loadingTextElement instead of querying it again
+      const loadingText = loadingTextElement; 
     
       loadingText.textContent = 'Preparing GIF frames...';
       // Keep progress bar at 100% from image generation or reset if preferred
@@ -772,11 +772,11 @@
           });
     
           loadingText.textContent = 'Loading images for GIF...';
-          progressBar.style.width = '0%'; 
+          if(progressBar) progressBar.style.width = '0%'; 
           const images = await Promise.all(imageUrls.map(async (url, index) => {
             const img = await loadImageWithProxy(url);
             const loadProgress = Math.round(((index + 1) / imageUrls.length) * 50); // 0-50% for loading
-            progressBar.style.width = `${loadProgress}%`;
+            if(progressBar) progressBar.style.width = `${loadProgress}%`;
             loadingText.textContent = `Loaded image ${index + 1}/${imageUrls.length} for GIF...`;
             return img;
           }));
@@ -795,13 +795,13 @@
             gif.addFrame(ctx, { copy: true, delay: delay });
             
             const addProgress = 50 + Math.round(((i + 1) / images.length) * 50); // 50-100% for adding
-            progressBar.style.width = `${addProgress}%`;
+            if(progressBar) progressBar.style.width = `${addProgress}%`;
             loadingText.textContent = `Added frame ${i + 1}/${images.length} to GIF...`;
           }
     
           gif.on('progress', function(p) {
             const renderProgress = Math.round(p * 100);
-            progressBar.style.width = `${renderProgress}%`;
+            if(progressBar) progressBar.style.width = `${renderProgress}%`;
             loadingText.textContent = `Rendering GIF... ${renderProgress}%`;
           });
     
@@ -823,20 +823,20 @@
               // but videoPreview needs it. Could revoke on next generation.
             };
             loadingText.textContent = 'GIF generated successfully!';
-            progressContainer.style.display = 'none';
-            progressBar.style.width = '0%';
+            if(progressContainer) progressContainer.style.display = 'none';
+            if(progressBar) progressBar.style.width = '0%';
             resolve(gifUrl);
           });
     
           loadingText.textContent = 'Rendering GIF... (this may take a while)';
-          progressBar.style.width = '0%'; // Reset for rendering progress
+          if(progressBar) progressBar.style.width = '0%'; // Reset for rendering progress
           gif.render();
     
         } catch (error) {
           console.error('Error creating GIF:', error);
           loadingText.textContent = 'Error creating GIF. Please try again.';
-          progressContainer.style.display = 'none';
-          progressBar.style.width = '0%';
+          if(progressContainer) progressContainer.style.display = 'none';
+          if(progressBar) progressBar.style.width = '0%';
           reject(error);
         }
       });
