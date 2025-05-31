@@ -1,0 +1,943 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <title>Vidsim</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/gif.js/0.2.0/gif.js"></script>
+  <style>
+    @font-face {
+      font-family: 'GoogleSans';
+      src: url('/GoogleSans-Regular(3).ttf') format('truetype');
+    }
+    @font-face {
+      font-family: 'GothamBold';
+      src: url('/Gotham-Bold.otf') format('opentype');
+    }
+    @font-face {
+      font-family: 'ComicSans';
+      src: url('/ComicSansMS3.ttf') format('truetype');
+    }
+
+    :root {
+      --bg-dark: #121212;
+      --bg-darker: #0a0a0a;
+      --lime-green: #39ff14;
+      --text-primary: #e0e0e0;
+      --text-secondary: #a0a0a0;
+      --accent-hover: #50ff50;
+      --border-color: rgba(57, 255, 20, 0.3);
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      font-family: 'GoogleSans', sans-serif;
+      background-color: var(--bg-dark);
+      color: var(--text-primary);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      min-height: 100vh;
+      padding: 40px 20px;
+      line-height: 1.6;
+    }
+
+    .container {
+      width: 100%;
+      max-width: 900px;
+      background-color: var(--bg-darker);
+      border-radius: 16px;
+      padding: 30px;
+      box-shadow: 0 10px 30px rgba(0,0,0,0.2);
+      border: 1px solid var(--border-color);
+    }
+
+    h1 {
+      font-family: 'GothamBold', sans-serif;
+      color: var(--lime-green);
+      text-align: center;
+      text-shadow: 0 0 15px rgba(57, 255, 20, 0.5);
+      margin-bottom: 30px;
+      font-size: 2.5rem;
+      letter-spacing: -1px;
+    }
+
+    .input-group {
+      display: flex;
+      gap: 15px;
+      margin-bottom: 20px;
+    }
+
+    .input-wrapper {
+      flex-grow: 1;
+      position: relative;
+    }
+
+    .input-wrapper label {
+      position: absolute;
+      top: -25px;
+      left: 10px;
+      font-size: 0.8rem;
+      color: var(--text-secondary);
+    }
+
+    input {
+      width: 100%;
+      background-color: var(--bg-dark);
+      color: var(--text-primary);
+      border: 2px solid var(--border-color);
+      padding: 12px 15px;
+      border-radius: 8px;
+      font-size: 1rem;
+      transition: all 0.3s ease;
+      min-width: 100px;
+    }
+
+    input:focus {
+      outline: none;
+      border-color: var(--lime-green);
+      box-shadow: 0 0 10px rgba(57, 255, 20, 0.3);
+    }
+
+    .generate-btn {
+      background-color: var(--lime-green);
+      color: var(--bg-dark);
+      border: none;
+      padding: 12px 25px;
+      border-radius: 8px;
+      cursor: pointer;
+      font-weight: bold;
+      text-transform: uppercase;
+      font-size: 1rem;
+      transition: all 0.3s ease;
+      align-self: flex-end;
+    }
+
+    .generate-btn:hover {
+      background-color: var(--accent-hover);
+      transform: translateY(-3px);
+      box-shadow: 0 5px 15px rgba(57, 255, 20, 0.3);
+    }
+
+    #loading {
+      text-align: center;
+      color: var(--lime-green);
+      margin: 20px 0;
+      font-style: italic;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 5px;
+    }
+
+    .progress-container {
+      width: 100%;
+      height: 8px;
+      background-color: var(--bg-dark);
+      border-radius: 4px;
+      margin: 10px 0;
+      overflow: hidden;
+      display: none;
+    }
+
+    .progress-bar {
+      width: 0%;
+      height: 100%;
+      background-color: var(--lime-green);
+      border-radius: 4px;
+      transition: width 0.3s ease;
+      box-shadow: 0 0 10px rgba(57, 255, 20, 0.3);
+    }
+
+    #images {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 15px;
+      margin-top: 20px;
+      display: none; /*May be temporary*/
+    }
+
+    #images img {
+      border-radius: 8px;
+      box-shadow: 0 5px 15px rgba(57, 255, 20, 0.2);
+      transition: all 0.3s ease;
+      object-fit: cover;
+    }
+
+    #images img:hover {
+      transform: scale(1.05);
+      box-shadow: 0 10px 25px rgba(57, 255, 20, 0.4);
+    }
+
+    #viewer {
+      margin-top: 30px;
+      text-align: center;
+    }
+
+    #videoPreview {
+      max-width: 300px;
+      border-radius: 12px;
+      box-shadow: 0 10px 30px rgba(57, 255, 20, 0.3);
+      margin-top: 20px;
+    }
+
+    .download-btn {
+      background-color: var(--lime-green);
+      color: var(--bg-dark);
+      border: none;
+      padding: 10px 20px;
+      border-radius: 8px;
+      cursor: pointer;
+      margin-top: 15px;
+      display: none;
+    }
+
+    .logo {
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      margin-bottom: 30px;
+    }
+
+    .logo-letter {
+      font-family: 'ComicSans', cursive;
+      font-size: 3rem;
+      font-weight: bold;
+      display: inline-block;
+      margin: 0 3px;
+      transform-origin: center;
+      transition: all 0.3s ease;
+    }
+
+    #splash-screen {
+      display: none;
+      position: fixed;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 100%;
+      background-color: var(--bg-dark);
+      z-index: 1000;
+      flex-direction: column;
+      justify-content: center;
+      align-items: center;
+      text-align: center;
+      padding: 20px;
+    }
+
+    #splash-screen .logo {
+      display: flex;
+      justify-content: center;
+      margin-bottom: 20px;
+    }
+
+    #splash-screen .logo-letter {
+      font-size: 6rem;
+    }
+
+    #splash-screen .description {
+      color: var(--text-secondary);
+      font-size: 1.5rem;
+      max-width: 400px;
+    }
+
+    .prompt-image-container {
+      position: relative;
+      display: inline-block;
+      margin-bottom: 15px;
+      display: none;
+    }
+
+    .prompt-image {
+      max-width: 150px;
+      max-height: 150px;
+      border-radius: 8px;
+      border: 2px solid var(--border-color);
+    }
+
+    .delete-image {
+      position: absolute;
+      top: -10px;
+      right: -10px;
+      background: var(--lime-green);
+      color: var(--bg-dark);
+      border: none;
+      width: 24px;
+      height: 24px;
+      border-radius: 50%;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-weight: bold;
+      transition: all 0.3s ease;
+    }
+
+    .delete-image:hover {
+      background-color: var(--accent-hover);
+      transform: scale(1.1);
+    }
+
+    .upload-btn {
+      background-color: var(--bg-dark);
+      color: var(--lime-green);
+      border: 2px solid var(--border-color);
+      width: 48px;
+      height: 48px;
+      border-radius: 8px;
+      cursor: pointer;
+      font-size: 1.2rem;
+      transition: all 0.3s ease;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 0;
+      align-self: flex-end;
+      min-width: 48px;
+    }
+
+    .upload-btn:hover {
+      border-color: var(--lime-green);
+      box-shadow: 0 0 10px rgba(57, 255, 20, 0.3);
+    }
+
+    .upload-btn svg {
+      width: 24px;
+      height: 24px;
+      color: var(--lime-green);
+      transition: all 0.3s ease;
+    }
+
+    .upload-btn:hover svg {
+      color: var(--bg-dark);
+    }
+
+    @media (max-width: 600px) {
+      .container {
+        padding: 20px;
+      }
+
+      .input-group {
+        flex-direction: column;
+      }
+
+      h1 {
+        font-size: 2rem;
+      }
+    }
+
+    .warning-banner {
+      background-color: #FF6B6B;
+      color: var(--bg-dark);
+      padding: 15px;
+      text-align: center;
+      font-weight: bold;
+      position: fixed;
+      top: 0;
+      left: 0;
+      width: 100%;
+      z-index: 1100;
+      box-shadow: 0 2px 10px rgba(0,0,0,0.2);
+      animation: bannerPulse 2s infinite alternate, banner 5s cubic-bezier(0.2, 0, 0, 1);
+      opacity: 0;
+    }
+
+    @keyframes banner {
+      0% { opacity: 1; translate: 0px 0px; }
+      75% { opacity: 1; translate: 0px 0px; }
+      100% { opacity: 0; translate: 0px -50px; }
+    }
+    
+    @keyframes bannerPulse {
+      from { background-color: #FF6B6B; }
+      to { background-color: #FF4757; }
+    }
+  </style>
+</head>
+<body>
+  <div class="warning-banner">
+    thx @api for fixing the compiling
+  </div>
+  <div id="splash-screen">
+    <h1 class="logo">
+      <span class="logo-letter" style="color: #FF6B6B; transform: rotate(-15deg);">v</span>
+      <span class="logo-letter" style="color: #4ECDC4; transform: rotate(10deg); position: relative; top: -5px;">i</span>
+      <span class="logo-letter" style="color: #45B7D1; transform: rotate(-5deg); position: relative; top: 6px;">d</span>
+      <span class="logo-letter" style="color: #FECA57; transform: rotate(7deg); position: relative; top: -8px;">s</span>
+      <span class="logo-letter" style="color: #FF9FF3; transform: rotate(-8deg); position: relative; top: 8px;">i</span>
+      <span class="logo-letter" style="color: #54A0FF; transform: rotate(12deg);">m</span>
+    </h1>
+    <p class="description">AI Video Generator</p>
+  </div>
+
+  <div class="container">
+    <h1 class="logo">
+      <span class="logo-letter" style="color: #FF6B6B; transform: rotate(-15deg);">v</span>
+      <span class="logo-letter" style="color: #4ECDC4; transform: rotate(10deg); position: relative; top: -5px;">i</span>
+      <span class="logo-letter" style="color: #45B7D1; transform: rotate(-5deg); position: relative; top: 6px;">d</span>
+      <span class="logo-letter" style="color: #FECA57; transform: rotate(7deg); position: relative; top: -8px;">s</span>
+      <span class="logo-letter" style="color: #FF9FF3; transform: rotate(-8deg); position: relative; top: 8px;">i</span>
+      <span class="logo-letter" style="color: #54A0FF; transform: rotate(12deg);">m</span>
+    </h1>
+    <input type="file" id="imageInput" accept="image/*" style="display: none">
+    <div class="prompt-image-container">
+      <img class="prompt-image" id="promptImage">
+      <button class="delete-image" onclick="deleteImage()">×</button>
+    </div>
+
+    <div class="input-group">
+      <div class="input-wrapper">
+        <label for="prompt">Prompt</label>
+        <input type="text" id="prompt" placeholder="A kitten playing in the grass" value="A kitten playing in the grass" size="50">
+      </div>
+      <button class="upload-btn" onclick="document.getElementById('imageInput').click()">
+        <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/>
+          <circle cx="12" cy="13" r="4"/>
+        </svg>
+      </button>
+      <div class="input-wrapper">
+        <label for="seconds">Seconds</label>
+        <input type="number" id="seconds" value="2" min="1" max="60">
+      </div>
+      <div class="input-wrapper">
+        <label for="fps">FPS</label>
+        <input type="number" id="fps" value="5" min="1" max="30">
+      </div>
+      <button class="generate-btn" onclick="generateImages()">Generate</button>
+    </div>
+
+    <div id="loading">
+      <div class="progress-container">
+        <div class="progress-bar"></div>
+      </div>
+      <div class="loading-text"></div>
+    </div>
+    <div id="images"></div>
+
+    <div id="viewer">
+      <h3>Video Preview</h3>
+      <video id="videoPreview" controls loop></video>
+      <button id="downloadBtn" class="download-btn">Download Video</button>
+    </div>
+  </div>
+
+  <script type="module">
+    // CORS proxy list for fallback image loading
+    const CORS_PROXIES = [
+      'https://api.codetabs.com/v1/proxy/?quest=', 
+      'https://corsproxy.io/?',
+      'https://api.allorigins.win/raw?url=',
+      'https://proxy.cors.sh/',
+      'https://yacdn.org/proxy/'
+    ];
+
+    // LocalStorage functions for CORS proxy caching
+    function getBestProxy() {
+      try {
+        const cached = localStorage.getItem('vidsim_best_proxy');
+        return cached ? JSON.parse(cached) : null;
+      } catch (e) {
+        return null;
+      }
+    }
+
+    function setBestProxy(proxyUrl) {
+      try {
+        const proxyData = {
+          url: proxyUrl,
+          lastUsed: Date.now(),
+          successCount: (getBestProxy()?.url === proxyUrl ? getBestProxy().successCount : 0) + 1
+        };
+        localStorage.setItem('vidsim_best_proxy', JSON.stringify(proxyData));
+      } catch (e) {
+        console.warn('Failed to cache best proxy:', e);
+      }
+    }
+
+    function getOrderedProxies() {
+      const bestProxy = getBestProxy();
+      if (!bestProxy || !bestProxy.url) {
+        return CORS_PROXIES;
+      }
+      
+      // Put the best proxy first, then the rest
+      const orderedProxies = [bestProxy.url];
+      CORS_PROXIES.forEach(proxy => {
+        if (proxy !== bestProxy.url) {
+          orderedProxies.push(proxy);
+        }
+      });
+      
+      return orderedProxies;
+    }
+
+    // Fetch GIF worker and store its blob URL
+    let gifWorkerBlobUrl = null;
+    async function initializeGifWorker() {
+      try {
+        const response = await fetch('https://cdnjs.cloudflare.com/ajax/libs/gif.js/0.2.0/gif.worker.js');
+        if (!response.ok) {
+          const errorText = await response.text();
+          throw new Error(`Failed to fetch gif.worker.js: ${response.status} ${response.statusText} - ${errorText}`);
+        }
+        const blob = await response.blob();
+        gifWorkerBlobUrl = URL.createObjectURL(blob);
+        console.log('GIF worker loaded successfully.');
+      } catch (error) {
+        console.error('Failed to initialize GIF worker:', error);
+        // Notify user or disable GIF generation if this fails
+        const loadingDiv = document.getElementById('loading');
+        const loadingText = loadingDiv.querySelector('.loading-text');
+        if (loadingText) {
+            loadingText.textContent = 'Error: GIF encoder failed to load. Please refresh.';
+        }
+      }
+    }
+    initializeGifWorker(); // Initialize on script load
+
+    async function generateImages() {
+      const promptImage = document.getElementById('promptImage');
+      const promptInput = document.getElementById('prompt');
+      const secondsInput = document.getElementById('seconds');
+      const fpsInput = document.getElementById('fps');
+      const imagesDiv = document.getElementById('images');
+      const loadingDiv = document.getElementById('loading');
+      const loadingText = loadingDiv.querySelector('.loading-text');
+      const progressContainer = loadingDiv.querySelector('.progress-container');
+      const progressBar = loadingDiv.querySelector('.progress-bar');
+      const videoPreview = document.getElementById('videoPreview');
+      const downloadBtn = document.getElementById('downloadBtn');
+
+      // Reset UI elements
+      imagesDiv.innerHTML = '';
+      videoPreview.src = '';
+      downloadBtn.style.display = 'none';
+      loadingText.textContent = '';
+      progressContainer.style.display = 'none';
+      progressBar.style.width = '0%';
+
+      const basePrompt = promptInput.value.trim();
+      const seconds = parseInt(secondsInput.value, 10);
+      const fps = parseInt(fpsInput.value, 10) || 5;
+      const numFrames = seconds * fps;
+
+      if (!basePrompt) {
+        alert("Please enter a prompt.");
+        return;
+      }
+
+      if (seconds < 1 || seconds > 60) {
+        alert("Please choose between 1 and 60 seconds.");
+        return;
+      }
+
+      // Enhanced prompt generation with robust error handling
+      let enhancedPrompt = basePrompt;
+      let llmWorking = true; // Track if LLM is working
+      
+      if (promptImage.src && promptImage.style.display !== 'none') {
+        loadingText.textContent = 'Analyzing reference image...';
+        enhancedPrompt = await robustLLMCall(
+          'analyze_image',
+          [
+            {
+              role: "system",
+              content: "You are an expert at analyzing images and creating detailed prompts for AI image generation. Describe the key visual elements and suggest how to animate them in 50 words or less."
+            },
+            {
+              role: "user",
+              content: [
+                {
+                  type: "text",
+                  text: "Analyze this image and create a detailed prompt that captures its key elements for animation."
+                },
+                {
+                  type: "image_url",
+                  image_url: { url: promptImage.src }
+                }
+              ]
+            }
+          ],
+          basePrompt
+        );
+        
+        // Check if LLM call failed
+        if (enhancedPrompt === basePrompt) {
+          llmWorking = false;
+        }
+      } else {
+        loadingText.textContent = 'Enhancing prompt...';
+        enhancedPrompt = await robustLLMCall(
+          'enhance_prompt',
+          [
+            {
+              role: "system",
+              content: "You are an expert at writing image generation prompts. Convert the input into a detailed visual description in 50 words or less."
+            },
+            {
+              role: "user",
+              content: basePrompt
+            }
+          ],
+          basePrompt
+        );
+        
+        // Check if LLM call failed
+        if (enhancedPrompt === basePrompt) {
+          llmWorking = false;
+        }
+      }
+
+      const imageUrls = [];
+      let previousImageUrl = null;
+
+      // Generate frames with robust error handling
+      for (let i = 0; i < numFrames; i++) {
+        const percentage = Math.round((i / numFrames) * 100);
+        loadingText.textContent = `Generating frame ${i + 1}/${numFrames}... ${percentage}%`;
+        progressContainer.style.display = 'block';
+        progressBar.style.width = `${percentage}%`;
+
+        let framePrompt = enhancedPrompt;
+
+        // Only try LLM continuation if it's working and not the first frame
+        if (llmWorking && previousImageUrl && i > 0) {
+          const continuationPrompt = await robustLLMCall(
+            'frame_continuation',
+            [
+              {
+                role: "system",
+                content: "Write a prompt for the NEXT FRAME in an animation sequence. The new frame should show the next moment in time, continuing motion from the previous frame. Be specific about movement progression. Keep it under 50 words."
+              },
+              {
+                role: "user",
+                content: [
+                  {
+                    type: "text",
+                    text: `Original scene: "${enhancedPrompt}". Generate prompt for frame ${i + 1} of ${numFrames}, showing progression from the previous frame.`
+                  },
+                  {
+                    type: "image_url",
+                    image_url: { url: previousImageUrl }
+                  }
+                ]
+              }
+            ],
+            enhancedPrompt
+          );
+          
+          // If continuation failed, disable LLM for remaining frames
+          if (continuationPrompt === enhancedPrompt) {
+            llmWorking = false;
+            console.warn('LLM continuation failed, using base prompt for remaining frames');
+          } else {
+            framePrompt = continuationPrompt;
+          }
+        }
+
+        // Generate image with robust retry logic
+        const imageUrl = await robustImageGeneration(framePrompt, i);
+        if (!imageUrl) {
+          loadingText.textContent = `Failed to generate frame ${i + 1}. Please try again.`;
+          return;
+        }
+
+        imageUrls.push(imageUrl);
+        previousImageUrl = imageUrl;
+
+        // Add image to display grid
+        const img = document.createElement('img');
+        img.src = imageUrl;
+        img.width = 128;
+        img.onerror = () => {
+          console.warn(`Failed to load preview image: ${imageUrl}`);
+        };
+        imagesDiv.appendChild(img);
+      }
+
+      // Show 100% when all frames are done
+      loadingText.textContent = 'All frames generated! Creating GIF...';
+      progressBar.style.width = '100%';
+
+      // Add placeholder frame
+      imageUrls.push('/IMG_0104.jpeg');
+
+      try {
+        if (!gifWorkerBlobUrl) {
+          loadingText.textContent = 'GIF Encoder not ready. Please wait or refresh and try again.';
+          console.error('GIF worker not loaded, cannot create GIF.');
+          progressContainer.style.display = 'none';
+          return;
+        }
+        await generateAndDisplayGif(imageUrls, fps);
+      } catch (error) {
+        console.error('GIF creation failed:', error);
+        loadingText.textContent = 'GIF creation failed. Please try again.';
+        progressContainer.style.display = 'none';
+      }
+    }
+
+    // Robust LLM call with immediate fallback on first failure
+    async function robustLLMCall(type, messages, fallback) {
+      try {
+        const completion = await websim.chat.completions.create({
+          messages: messages
+        });
+
+        if (completion && completion.content && completion.content.trim()) {
+          return completion.content.trim();
+        }
+        throw new Error('Empty response');
+      } catch (error) {
+        console.warn(`${type} LLM call failed immediately, using fallback:`, error);
+        return fallback;
+      }
+    }
+
+    // Robust image generation with retry logic
+    async function robustImageGeneration(prompt, frameIndex) {
+      const MAX_RETRIES = 5;
+      let retryCount = 0;
+
+      while (retryCount < MAX_RETRIES) {
+        try {
+          await new Promise(resolve => setTimeout(resolve, retryCount * 2000)); // Progressive delay
+          
+          const result = await websim.imageGen({
+            prompt: prompt,
+            seed: 1000 + frameIndex + (retryCount * 100),
+            width: 256,
+            height: 256
+          });
+
+          if (result && result.url) {
+            return result.url;
+          }
+          
+          throw new Error('No image URL received');
+        } catch (error) {
+          console.error(`Image generation error for frame ${frameIndex + 1} (attempt ${retryCount + 1}):`, error);
+          retryCount++;
+          
+          if (retryCount >= MAX_RETRIES) {
+            console.error(`Failed to generate frame ${frameIndex + 1} after ${MAX_RETRIES} attempts`);
+            return null;
+          }
+        }
+      }
+      
+      return null;
+    }
+
+    async function generateAndDisplayGif(imageUrls, fps) {
+      const videoPreview = document.getElementById('videoPreview');
+      const downloadBtn = document.getElementById('downloadBtn');
+      const loadingDiv = document.getElementById('loading');
+      const loadingText = loadingDiv.querySelector('.loading-text');
+      const progressContainer = loadingDiv.querySelector('.progress-container');
+      const progressBar = loadingDiv.querySelector('.progress-bar');
+    
+      loadingText.textContent = 'Preparing GIF frames...';
+      // Keep progress bar at 100% from image generation or reset if preferred
+      // progressBar.style.width = '0%'; 
+    
+      return new Promise(async (resolve, reject) => {
+        if (!gifWorkerBlobUrl) {
+          reject(new Error("GIF worker script not loaded."));
+          return;
+        }
+    
+        try {
+          const canvas = document.createElement('canvas');
+          const ctx = canvas.getContext('2d');
+    
+          // Load first image to set canvas dimensions
+          const firstImage = await loadImageWithProxy(imageUrls[0]);
+          canvas.width = firstImage.width;
+          canvas.height = firstImage.height;
+    
+          const gif = new GIF({
+            workers: 2,
+            quality: 10, // Lower is better (1-30). 10 is a common default.
+            width: canvas.width,
+            height: canvas.height,
+            workerScript: gifWorkerBlobUrl,
+            // background: '#FFFFFF', // Optional: set a background for frames with transparency
+          });
+    
+          loadingText.textContent = 'Loading images for GIF...';
+          progressBar.style.width = '0%'; 
+          const images = await Promise.all(imageUrls.map(async (url, index) => {
+            const img = await loadImageWithProxy(url);
+            const loadProgress = Math.round(((index + 1) / imageUrls.length) * 50); // 0-50% for loading
+            progressBar.style.width = `${loadProgress}%`;
+            loadingText.textContent = `Loaded image ${index + 1}/${imageUrls.length} for GIF...`;
+            return img;
+          }));
+          
+          loadingText.textContent = 'Adding frames to GIF...';
+          // Progress from 50% to 100% for adding frames
+          
+          const frameInterval = 1000 / fps;
+          const finalFrameDelay = 2000; // For the placeholder image
+    
+          for (let i = 0; i < images.length; i++) {
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+            ctx.drawImage(images[i], 0, 0, canvas.width, canvas.height);
+            
+            const delay = (i === images.length - 1) ? finalFrameDelay : frameInterval;
+            gif.addFrame(ctx, { copy: true, delay: delay });
+            
+            const addProgress = 50 + Math.round(((i + 1) / images.length) * 50); // 50-100% for adding
+            progressBar.style.width = `${addProgress}%`;
+            loadingText.textContent = `Added frame ${i + 1}/${images.length} to GIF...`;
+          }
+    
+          gif.on('progress', function(p) {
+            const renderProgress = Math.round(p * 100);
+            progressBar.style.width = `${renderProgress}%`;
+            loadingText.textContent = `Rendering GIF... ${renderProgress}%`;
+          });
+    
+          gif.on('finished', (blob) => {
+            const gifUrl = URL.createObjectURL(blob);
+            videoPreview.src = gifUrl; 
+            videoPreview.style.display = 'block';
+            // videoPreview.load(); // Ensure video tag reloads with new src
+            // videoPreview.play();
+    
+            downloadBtn.textContent = 'Download GIF'; // Update button text
+            downloadBtn.style.display = 'block';
+            downloadBtn.onclick = () => {
+              const a = document.createElement('a');
+              a.href = gifUrl;
+              a.download = 'ai_generated_animation.gif'; // Changed filename
+              document.body.appendChild(a);
+              a.click();
+              document.body.removeChild(a);
+              // Consider revoking gifUrl if it's large and causes memory issues,
+              // but videoPreview needs it. Could revoke on next generation.
+            };
+            loadingText.textContent = 'GIF generated successfully!';
+            progressContainer.style.display = 'none';
+            progressBar.style.width = '0%';
+            resolve(gifUrl);
+          });
+    
+          loadingText.textContent = 'Rendering GIF... (this may take a while)';
+          progressBar.style.width = '0%'; // Reset for rendering progress
+          gif.render();
+    
+        } catch (error) {
+          console.error('Error creating GIF:', error);
+          loadingText.textContent = 'Error creating GIF. Please try again.';
+          progressContainer.style.display = 'none';
+          progressBar.style.width = '0%';
+          reject(error);
+        }
+      });
+    }
+
+    // Enhanced image loading with CORS proxy fallback
+    function loadImageWithProxy(url) {
+      return new Promise(async (resolve, reject) => {
+        // First try loading without proxy
+        try {
+          const img = await loadImage(url);
+          resolve(img);
+          return;
+        } catch (error) {
+          console.warn(`Direct image load failed for ${url}, trying proxies...`);
+        }
+
+        // Get ordered proxies (best proxy first)
+        const orderedProxies = getOrderedProxies();
+        
+        // Try each CORS proxy in order
+        for (let i = 0; i < orderedProxies.length; i++) {
+          try {
+            const proxyUrl = orderedProxies[i] + encodeURIComponent(url);
+            const img = await loadImage(proxyUrl);
+            console.log(`Successfully loaded image via proxy: ${orderedProxies[i]}`);
+            
+            // Cache this proxy as the best one
+            setBestProxy(orderedProxies[i]);
+            
+            resolve(img);
+            return;
+          } catch (error) {
+            console.warn(`Proxy ${orderedProxies[i]} failed for ${url}:`, error);
+            if (i === orderedProxies.length - 1) {
+              reject(new Error(`All proxies failed for image: ${url}`));
+            }
+          }
+        }
+      });
+    }
+
+    function loadImage(url) {
+      return new Promise((resolve, reject) => {
+        const img = new Image();
+        img.crossOrigin = 'anonymous'; 
+        img.onload = () => resolve(img);
+        img.onerror = () => reject(new Error(`Failed to load image: ${url}`));
+        img.src = url;
+      });
+    }
+
+    document.getElementById('imageInput').addEventListener('change', handleImageUpload);
+
+    function handleImageUpload(event) {
+      const file = event.target.files[0];
+      if (file) {
+        const reader = new FileReader();
+        reader.onload = function(e) {
+          const promptImage = document.getElementById('promptImage');
+          promptImage.src = e.target.result;
+          document.querySelector('.prompt-image-container').style.display = 'inline-block';
+        };
+        reader.readAsDataURL(file);
+      }
+    }
+
+    function deleteImage() {
+      document.getElementById('promptImage').src = '';
+      document.querySelector('.prompt-image-container').style.display = 'none';
+      document.getElementById('imageInput').value = '';
+    }
+
+    window.generateImages = generateImages;
+    window.deleteImage = deleteImage;
+
+    // Add splash screen logic
+    function checkSplashScreen() {
+      const splashScreen = document.getElementById('splash-screen');
+
+      if (window.innerWidth === 600 && window.innerHeight === 600) {
+        splashScreen.style.display = 'flex';
+      } else {
+        splashScreen.style.display = 'none';
+      }
+    }
+
+    // Check on load and resize
+    window.addEventListener('load', checkSplashScreen);
+    window.addEventListener('resize', checkSplashScreen);
+
+    // Hide splash screen on click/tap
+    document.addEventListener('click', () => {
+      const splashScreen = document.getElementById('splash-screen');
+      if (splashScreen.style.display === 'flex') {
+        splashScreen.style.display = 'none';
+      }
+    });
+  </script>
+<script defer src="https://static.cloudflareinsights.com/beacon.min.js/v8c78df7c7c0f484497ecbca7046644da1771523124516" integrity="sha512-8DS7rgIrAmghBFwoOTujcf6D9rXvH8xm8JQ1Ja01h9QX8EzXldiszufYa4IFfKdLUKTTrnSFXLDkUEOTrZQ8Qg==" data-cf-beacon='{"version":"2024.11.0","token":"4c6229722a6346bc8eb5cb0e5eae5d41","server_timing":{"name":{"cfCacheStatus":true,"cfEdge":true,"cfExtPri":true,"cfL4":true,"cfOrigin":true,"cfSpeedBrain":true},"location_startswith":null}}' crossorigin="anonymous"></script>
+</body>
+</html>
