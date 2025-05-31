@@ -159,7 +159,6 @@
       justify-content: center;
       gap: 15px;
       margin-top: 20px;
-      display: none; /*May be temporary*/
     }
 
     #images img {
@@ -184,7 +183,6 @@
       border-radius: 12px;
       box-shadow: 0 10px 30px rgba(57, 255, 20, 0.3);
       margin-top: 20px;
-      display: none; /* Initially hidden */
     }
 
     .download-btn {
@@ -534,8 +532,8 @@
         return;
       }
 
-      if (seconds < 1 || seconds > 60) {
-        alert("Please choose between 1 and 60 seconds.");
+      if (seconds < 1 || seconds > 60 || fps < 1 || fps > 30) {
+        alert("Please check your seconds (1-60) and FPS (1-30) values.");
         return;
       }
 
@@ -566,12 +564,12 @@
               ]
             }
           ],
-          basePrompt
+          basePrompt 
         );
         
-        // Check if LLM call failed
-        if (enhancedPrompt === basePrompt) {
+        if (enhancedPrompt === basePrompt && basePrompt.length > 0) { 
           llmWorking = false;
+          console.warn('LLM image analysis failed or returned empty, using base prompt.');
         }
       } else {
         loadingText.textContent = 'Enhancing prompt...';
@@ -587,12 +585,12 @@
               content: basePrompt
             }
           ],
-          basePrompt
+          basePrompt 
         );
         
-        // Check if LLM call failed
-        if (enhancedPrompt === basePrompt) {
+        if (enhancedPrompt === basePrompt && basePrompt.length > 0) { 
           llmWorking = false;
+          console.warn('LLM prompt enhancement failed or returned empty, using base prompt.');
         }
       }
 
@@ -601,14 +599,13 @@
 
       // Generate frames with robust error handling
       for (let i = 0; i < numFrames; i++) {
-        const percentage = Math.round((i / numFrames) * 100);
+        const percentage = Math.round(((i + 1) / numFrames) * 100); 
         loadingText.textContent = `Generating frame ${i + 1}/${numFrames}... ${percentage}%`;
         progressContainer.style.display = 'block';
         progressBar.style.width = `${percentage}%`;
 
         let framePrompt = enhancedPrompt;
 
-        // Only try LLM continuation if it's working and not the first frame
         if (llmWorking && previousImageUrl && i > 0) {
           const continuationPrompt = await robustLLMCall(
             'frame_continuation',
@@ -631,44 +628,42 @@
                 ]
               }
             ],
-            enhancedPrompt
+            enhancedPrompt 
           );
           
-          // If continuation failed, disable LLM for remaining frames
-          if (continuationPrompt === enhancedPrompt) {
+          if (continuationPrompt === enhancedPrompt && enhancedPrompt.length > 0) {
             llmWorking = false;
-            console.warn('LLM continuation failed, using base prompt for remaining frames');
-          } else {
+            console.warn(`LLM continuation failed for frame ${i + 1}, using base enhanced prompt for remaining frames.`);
+          } else if (continuationPrompt && continuationPrompt.trim().length > 0) {
             framePrompt = continuationPrompt;
+          } else {
+             llmWorking = false; 
+             console.warn(`LLM continuation returned empty for frame ${i + 1}, using base enhanced prompt.`);
           }
         }
 
-        // Generate image with robust retry logic
         const imageUrl = await robustImageGeneration(framePrompt, i);
         if (!imageUrl) {
           loadingText.textContent = `Failed to generate frame ${i + 1}. Please try again.`;
+          progressContainer.style.display = 'none'; 
           return;
         }
 
         imageUrls.push(imageUrl);
         previousImageUrl = imageUrl;
 
-        // Add image to display grid
         const img = document.createElement('img');
         img.src = imageUrl;
-        img.width = 128;
+        img.width = 128; 
+        img.alt = `Frame ${i + 1}`;
         img.onerror = () => {
           console.warn(`Failed to load preview image: ${imageUrl}`);
         };
         imagesDiv.appendChild(img);
       }
 
-      // Show 100% when all frames are done
       loadingText.textContent = 'All frames generated! Creating GIF...';
       progressBar.style.width = '100%';
-
-      // Add placeholder frame
-      imageUrls.push('/IMG_0104.jpeg');
 
       try {
         if (!gifWorkerBlobUrl) {
@@ -679,27 +674,40 @@
         }
         await generateAndDisplayGif(imageUrls, fps, progressBar, progressContainer, loadingText);
       } catch (error) {
-        console.error('GIF creation failed:', error);
+        console.error('GIF creation failed from generateImages:', error); 
         loadingText.textContent = 'GIF creation failed. Please try again.';
-        progressContainer.style.display = 'none';
+        if(progressContainer) progressContainer.style.display = 'none'; 
       }
     }
 
-    // Robust LLM call with immediate fallback on first failure
+    // Robust LLM call with retries
     async function robustLLMCall(type, messages, fallback) {
-      try {
-        const completion = await websim.chat.completions.create({
-          messages: messages
-        });
+      const MAX_RETRIES = 2; 
+      let attempt = 0;
 
-        if (completion && completion.content && completion.content.trim()) {
-          return completion.content.trim();
+      while (attempt <= MAX_RETRIES) {
+        try {
+          if (attempt > 0) {
+            await new Promise(resolve => setTimeout(resolve, 1000 * attempt)); 
+          }
+          const completion = await websim.chat.completions.create({
+            messages: messages
+          });
+
+          if (completion && completion.content && completion.content.trim()) {
+            return completion.content.trim();
+          }
+          throw new Error('Empty or null response from LLM');
+        } catch (error) {
+          console.warn(`${type} LLM call failed (attempt ${attempt + 1}/${MAX_RETRIES + 1}):`, error);
+          attempt++;
+          if (attempt > MAX_RETRIES) {
+            console.warn(`${type} failed after ${MAX_RETRIES + 1} attempts, using fallback.`);
+            return fallback;
+          }
         }
-        throw new Error('Empty response');
-      } catch (error) {
-        console.warn(`${type} LLM call failed immediately, using fallback:`, error);
-        return fallback;
       }
+      return fallback; 
     }
 
     // Robust image generation with retry logic
@@ -709,7 +717,7 @@
 
       while (retryCount < MAX_RETRIES) {
         try {
-          await new Promise(resolve => setTimeout(resolve, retryCount * 2000)); // Progressive delay
+          await new Promise(resolve => setTimeout(resolve, retryCount * 2000)); 
           
           const result = await websim.imageGen({
             prompt: prompt,
@@ -740,61 +748,74 @@
     async function generateAndDisplayGif(imageUrls, fps, progressBar, progressContainer, loadingTextElement) {
       const gifPreview = document.getElementById('gifPreview'); 
       const downloadBtn = document.getElementById('downloadBtn');
-      // Use the passed loadingTextElement instead of querying it again
       const loadingText = loadingTextElement; 
     
       loadingText.textContent = 'Preparing GIF frames...';
-      // Keep progress bar at 100% from image generation or reset if preferred
-      // progressBar.style.width = '0%'; 
     
       return new Promise(async (resolve, reject) => {
         if (!gifWorkerBlobUrl) {
+          loadingText.textContent = 'GIF Encoder not ready. Please refresh and try again.';
+          console.error('GIF worker script not loaded when trying to create GIF.');
           reject(new Error("GIF worker script not loaded."));
           return;
+        }
+
+        if (!imageUrls || imageUrls.length === 0) {
+            loadingText.textContent = 'No images available to create GIF.';
+            console.error('Attempted to create GIF with no images.');
+            reject(new Error("No images provided for GIF creation."));
+            return;
         }
     
         try {
           const canvas = document.createElement('canvas');
           const ctx = canvas.getContext('2d');
     
-          // Load first image to set canvas dimensions
           const firstImage = await loadImageWithProxy(imageUrls[0]);
+          if (!firstImage) { 
+            throw new Error(`Failed to load the first image: ${imageUrls[0]}`);
+          }
           canvas.width = firstImage.width;
           canvas.height = firstImage.height;
     
           const gif = new GIF({
             workers: 2,
-            quality: 10, // Lower is better (1-30). 10 is a common default.
+            quality: 10,
             width: canvas.width,
             height: canvas.height,
             workerScript: gifWorkerBlobUrl,
-            // background: '#FFFFFF', // Optional: set a background for frames with transparency
           });
     
           loadingText.textContent = 'Loading images for GIF...';
           if(progressBar) progressBar.style.width = '0%'; 
-          const images = await Promise.all(imageUrls.map(async (url, index) => {
-            const img = await loadImageWithProxy(url);
-            const loadProgress = Math.round(((index + 1) / imageUrls.length) * 50); // 0-50% for loading
-            if(progressBar) progressBar.style.width = `${loadProgress}%`;
-            loadingText.textContent = `Loaded image ${index + 1}/${imageUrls.length} for GIF...`;
-            return img;
-          }));
+          
+          const images = [];
+          for(let i = 0; i < imageUrls.length; i++) {
+            const url = imageUrls[i];
+            try {
+              const img = await loadImageWithProxy(url);
+              if (!img) throw new Error(`Image at ${url} could not be loaded.`);
+              images.push(img);
+              const loadProgress = Math.round(((i + 1) / imageUrls.length) * 50);
+              if(progressBar) progressBar.style.width = `${loadProgress}%`;
+              loadingText.textContent = `Loaded image ${i + 1}/${imageUrls.length} for GIF...`;
+            } catch (loadError) {
+              console.error(`Failed to load image ${url} for GIF:`, loadError);
+              throw new Error(`Failed to load image ${i+1} (${url}) for GIF. ${loadError.message}`);
+            }
+          }
           
           loadingText.textContent = 'Adding frames to GIF...';
-          // Progress from 50% to 100% for adding frames
           
           const frameInterval = 1000 / fps;
-          const finalFrameDelay = 2000; // For the placeholder image
     
           for (let i = 0; i < images.length; i++) {
             ctx.clearRect(0, 0, canvas.width, canvas.height);
             ctx.drawImage(images[i], 0, 0, canvas.width, canvas.height);
             
-            const delay = (i === images.length - 1) ? finalFrameDelay : frameInterval;
-            gif.addFrame(ctx, { copy: true, delay: delay });
+            gif.addFrame(ctx, { copy: true, delay: frameInterval }); 
             
-            const addProgress = 50 + Math.round(((i + 1) / images.length) * 50); // 50-100% for adding
+            const addProgress = 50 + Math.round(((i + 1) / images.length) * 50);
             if(progressBar) progressBar.style.width = `${addProgress}%`;
             loadingText.textContent = `Added frame ${i + 1}/${images.length} to GIF...`;
           }
@@ -810,17 +831,15 @@
             gifPreview.src = gifUrl; 
             gifPreview.style.display = 'block'; 
     
-            downloadBtn.textContent = 'Download GIF'; // Update button text
+            downloadBtn.textContent = 'Download GIF';
             downloadBtn.style.display = 'block';
             downloadBtn.onclick = () => {
               const a = document.createElement('a');
               a.href = gifUrl;
-              a.download = 'ai_generated_animation.gif'; // Changed filename
+              a.download = 'ai_generated_animation.gif';
               document.body.appendChild(a);
               a.click();
               document.body.removeChild(a);
-              // Consider revoking gifUrl if it's large and causes memory issues,
-              // but videoPreview needs it. Could revoke on next generation.
             };
             loadingText.textContent = 'GIF generated successfully!';
             if(progressContainer) progressContainer.style.display = 'none';
@@ -829,7 +848,7 @@
           });
     
           loadingText.textContent = 'Rendering GIF... (this may take a while)';
-          if(progressBar) progressBar.style.width = '0%'; // Reset for rendering progress
+          if(progressBar) progressBar.style.width = '0%'; 
           gif.render();
     
         } catch (error) {
@@ -845,7 +864,6 @@
     // Enhanced image loading with CORS proxy fallback
     function loadImageWithProxy(url) {
       return new Promise(async (resolve, reject) => {
-        // First try loading without proxy
         try {
           const img = await loadImage(url);
           resolve(img);
@@ -854,17 +872,14 @@
           console.warn(`Direct image load failed for ${url}, trying proxies...`);
         }
 
-        // Get ordered proxies (best proxy first)
         const orderedProxies = getOrderedProxies();
         
-        // Try each CORS proxy in order
         for (let i = 0; i < orderedProxies.length; i++) {
           try {
             const proxyUrl = orderedProxies[i] + encodeURIComponent(url);
             const img = await loadImage(proxyUrl);
             console.log(`Successfully loaded image via proxy: ${orderedProxies[i]}`);
             
-            // Cache this proxy as the best one
             setBestProxy(orderedProxies[i]);
             
             resolve(img);
@@ -913,7 +928,6 @@
     window.generateImages = generateImages;
     window.deleteImage = deleteImage;
 
-    // Add splash screen logic
     function checkSplashScreen() {
       const splashScreen = document.getElementById('splash-screen');
 
@@ -924,11 +938,9 @@
       }
     }
 
-    // Check on load and resize
     window.addEventListener('load', checkSplashScreen);
     window.addEventListener('resize', checkSplashScreen);
 
-    // Hide splash screen on click/tap
     document.addEventListener('click', () => {
       const splashScreen = document.getElementById('splash-screen');
       if (splashScreen.style.display === 'flex') {
