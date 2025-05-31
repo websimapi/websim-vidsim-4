@@ -665,9 +665,6 @@
       loadingText.textContent = 'All frames generated! Creating GIF...';
       progressBar.style.width = '100%';
 
-      // Add placeholder frame
-      imageUrls.push('/IMG_0104.jpeg');
-
       try {
         if (!gifWorkerBlobUrl) {
           loadingText.textContent = 'GIF Encoder not ready. Please wait or refresh and try again.';
@@ -785,13 +782,14 @@
           // Progress from 50% to 100% for adding frames
           
           const frameInterval = 1000 / fps;
-          const finalFrameDelay = 2000; // For the placeholder image
+          const finalFrameDelay = 2000; // For the last frame of the animation
     
           for (let i = 0; i < images.length; i++) {
             ctx.clearRect(0, 0, canvas.width, canvas.height);
             ctx.drawImage(images[i], 0, 0, canvas.width, canvas.height);
             
-            const delay = (i === images.length - 1) ? finalFrameDelay : frameInterval;
+            // Apply finalFrameDelay to the actual last frame if there are frames
+            const delay = (images.length > 0 && i === images.length - 1) ? finalFrameDelay : frameInterval;
             gif.addFrame(ctx, { copy: true, delay: delay });
             
             const addProgress = 50 + Math.round(((i + 1) / images.length) * 50); // 50-100% for adding
