@@ -665,6 +665,9 @@
       loadingText.textContent = 'All frames generated! Creating GIF...';
       progressBar.style.width = '100%';
 
+      // Add placeholder frame
+      imageUrls.push('/IMG_0104.jpeg');
+
       try {
         if (!gifWorkerBlobUrl) {
           loadingText.textContent = 'GIF Encoder not ready. Please wait or refresh and try again.';
@@ -782,14 +785,13 @@
           // Progress from 50% to 100% for adding frames
           
           const frameInterval = 1000 / fps;
-          const finalFrameDelay = 2000; // For the last frame of the animation
+          const finalFrameDelay = 2000; // For the placeholder image
     
           for (let i = 0; i < images.length; i++) {
             ctx.clearRect(0, 0, canvas.width, canvas.height);
             ctx.drawImage(images[i], 0, 0, canvas.width, canvas.height);
             
-            // Apply finalFrameDelay to the actual last frame if there are frames
-            const delay = (images.length > 0 && i === images.length - 1) ? finalFrameDelay : frameInterval;
+            const delay = (i === images.length - 1) ? finalFrameDelay : frameInterval;
             gif.addFrame(ctx, { copy: true, delay: delay });
             
             const addProgress = 50 + Math.round(((i + 1) / images.length) * 50); // 50-100% for adding
@@ -807,8 +809,11 @@
             const gifUrl = URL.createObjectURL(blob);
             videoPreview.src = gifUrl; 
             videoPreview.style.display = 'block';
-            // videoPreview.load(); // Ensure video tag reloads with new src
-            // videoPreview.play();
+            videoPreview.load(); // Ensure video tag reloads with new src
+            videoPreview.play().catch(error => {
+                console.warn("Video play() failed, possibly due to autoplay policy:", error);
+                // Autoplay was prevented. User might need to click play via controls.
+            });
     
             downloadBtn.textContent = 'Download GIF'; // Update button text
             downloadBtn.style.display = 'block';
