@@ -179,11 +179,12 @@
       text-align: center;
     }
 
-    #videoPreview {
+    #gifPreview { 
       max-width: 300px;
       border-radius: 12px;
       box-shadow: 0 10px 30px rgba(57, 255, 20, 0.3);
       margin-top: 20px;
+      display: none; /* Initially hidden */
     }
 
     .download-btn {
@@ -421,8 +422,8 @@
     <div id="images"></div>
 
     <div id="viewer">
-      <h3>Video Preview</h3>
-      <video id="videoPreview" controls loop></video>
+      <h3>GIF Preview</h3> 
+      <img id="gifPreview"> 
       <button id="downloadBtn" class="download-btn">Download Video</button>
     </div>
   </div>
@@ -511,12 +512,13 @@
       const loadingText = loadingDiv.querySelector('.loading-text');
       const progressContainer = loadingDiv.querySelector('.progress-container');
       const progressBar = loadingDiv.querySelector('.progress-bar');
-      const videoPreview = document.getElementById('videoPreview');
+      const gifPreview = document.getElementById('gifPreview'); 
       const downloadBtn = document.getElementById('downloadBtn');
 
       // Reset UI elements
       imagesDiv.innerHTML = '';
-      videoPreview.src = '';
+      gifPreview.src = ''; 
+      gifPreview.style.display = 'none'; 
       downloadBtn.style.display = 'none';
       loadingText.textContent = '';
       progressContainer.style.display = 'none';
@@ -736,12 +738,10 @@
     }
 
     async function generateAndDisplayGif(imageUrls, fps) {
-      const videoPreview = document.getElementById('videoPreview');
+      const gifPreview = document.getElementById('gifPreview'); 
       const downloadBtn = document.getElementById('downloadBtn');
       const loadingDiv = document.getElementById('loading');
       const loadingText = loadingDiv.querySelector('.loading-text');
-      const progressContainer = loadingDiv.querySelector('.progress-container');
-      const progressBar = loadingDiv.querySelector('.progress-bar');
     
       loadingText.textContent = 'Preparing GIF frames...';
       // Keep progress bar at 100% from image generation or reset if preferred
@@ -807,13 +807,8 @@
     
           gif.on('finished', (blob) => {
             const gifUrl = URL.createObjectURL(blob);
-            videoPreview.src = gifUrl; 
-            videoPreview.style.display = 'block';
-            videoPreview.load(); // Ensure video tag reloads with new src
-            videoPreview.play().catch(error => {
-                console.warn("Video play() failed, possibly due to autoplay policy:", error);
-                // Autoplay was prevented. User might need to click play via controls.
-            });
+            gifPreview.src = gifUrl; 
+            gifPreview.style.display = 'block'; 
     
             downloadBtn.textContent = 'Download GIF'; // Update button text
             downloadBtn.style.display = 'block';
